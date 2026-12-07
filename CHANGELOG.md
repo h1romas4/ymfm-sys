@@ -4,6 +4,10 @@
 
 - [ ] Support the `wasm32-wasip2` (Component Model) target.
 
+## [0.4.0]
+
+- Update ymfm to `3057ed7`, including YM2612, YM2413, ADPCM, and state-saving fixes.
+
 ## [0.3.0]
 
 - Support `wasm32-unknown-unknown` with a bundled libc++ sysroot and runtime.
