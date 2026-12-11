@@ -27,7 +27,7 @@ fn main() {
     bridge
         .file("src/shim.cpp")
         .include(ymfm_src)
-        .std("c++14")
+        .std("c++17")
         .flag_if_supported("-Wno-unused-parameter");
 
     // vendored ymfm sources: silence third-party warnings, built separately
@@ -35,7 +35,7 @@ fn main() {
     let mut ymfm = cc::Build::new();
     ymfm.cpp(true)
         .include(ymfm_src)
-        .std("c++14")
+        .std("c++17")
         .warnings(false);
     if target == "wasm32-unknown-unknown" {
         let sysroot_flag = format!("--sysroot={}", wasm_sysroot.display());

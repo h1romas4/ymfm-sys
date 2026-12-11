@@ -103,7 +103,7 @@ shim when implementing those operations.
 ## Building
 
 The crate builds the bundled C++ implementation through `build.rs`, so a Rust
-toolchain and a C++14-compatible compiler are required.
+toolchain and a C++17-compatible compiler are required.
 
 ```sh
 git clone --recurse-submodules https://github.com/h1romas4/ymfm-sys.git
@@ -240,7 +240,7 @@ cargo build --target wasm32-wasip1
 ## Upstream
 
 The bundled ymfm source is pinned to commit
-[`3057ed73426ab3de76e76e145834002c1a265ca1`](https://github.com/aaronsgiles/ymfm/commit/3057ed73426ab3de76e76e145834002c1a265ca1).
+[`7c14828549bcfc0fde5347aa32518eb25386d68b`](https://github.com/aaronsgiles/ymfm/commit/7c14828549bcfc0fde5347aa32518eb25386d68b).
 
 ## License
 

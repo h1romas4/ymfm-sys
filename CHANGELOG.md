@@ -4,6 +4,11 @@
 
 - [ ] Support the `wasm32-wasip2` (Component Model) target.
 
+## [0.5.0]
+
+- Update ymfm to `7c14828`, including YM2413 envelope accuracy fixes and a Clang warning fix.
+- Require a C++17-compatible compiler for the updated ymfm source.
+
 ## [0.4.0]
 
 - Update ymfm to `3057ed7`, including YM2612, YM2413, ADPCM, and state-saving fixes.
