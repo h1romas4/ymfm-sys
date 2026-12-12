@@ -26,14 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Package sysroot
+      - name: Package sysroots
         shell: bash
         run: |
           set -euo pipefail
-          name=wasm32-unknown-unknown-libcxx
-          tar -C components -czf "$RUNNER_TEMP/$name.tar.gz" "$name"
-          (cd components && zip -qr "$RUNNER_TEMP/$name.zip" "$name")
-          (cd "$RUNNER_TEMP" && sha256sum "$name.tar.gz" "$name.zip" > "$name.sha256")
+          for name in wasm32-unknown-unknown-libcxx wasm32-unknown-unknown-libcxx-atomics; do
+            tar -C components -czf "$RUNNER_TEMP/$name.tar.gz" "$name"
+            (cd components && zip -qr "$RUNNER_TEMP/$name.zip" "$name")
+            (cd "$RUNNER_TEMP" && sha256sum "$name.tar.gz" "$name.zip" > "$name.sha256")
+          done
 
       - name: Publish release assets
         env:
@@ -42,9 +43,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name=wasm32-unknown-unknown-libcxx
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
           fi
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            "$RUNNER_TEMP/$name.tar.gz" "$RUNNER_TEMP/$name.zip" "$RUNNER_TEMP/$name.sha256"
+          for name in wasm32-unknown-unknown-libcxx wasm32-unknown-unknown-libcxx-atomics; do
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+              "$RUNNER_TEMP/$name.tar.gz" "$RUNNER_TEMP/$name.zip" "$RUNNER_TEMP/$name.sha256"
+          done

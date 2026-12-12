@@ -36,3 +36,6 @@ files were omitted to keep the crate smaller.
 These are prebuilt files for `wasm32-unknown-unknown`; they are not host
 libraries. See the crate's main README for the required C++ compiler flags.
 The crate's build script selects the sysroot and libraries for its own code.
+
+The [manual sysroot build workflow](https://github.com/h1romas4/ymfm-sys/blob/main/.github/workflows/build-wasm-sysroots.yml)
+rebuilds the standard and experimental atomics variants from the pinned source.

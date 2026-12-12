@@ -217,3 +217,35 @@ jobs:
           cargo build --release --target wasm32-unknown-unknown --example wasm_externref
           wasm-bindgen --debug --target nodejs --out-dir target/wasm-externref target/wasm32-unknown-unknown/release/examples/wasm_externref.wasm
           node examples/wasm_externref.cjs target/wasm-externref/wasm_externref.js
+
+  wasm32-unknown-unknown-atomics:
+    name: Build and test (wasm32-unknown-unknown atomics)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+          rustup toolchain install nightly-2026-12-12 --profile minimal \
+            --component rust-src --target wasm32-unknown-unknown
+
+      - name: Build and run with shared memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          sysroot="$GITHUB_WORKSPACE/components/wasm32-unknown-unknown-libcxx-atomics"
+          export CC_SHELL_ESCAPED_FLAGS=1
+          export CXXFLAGS_wasm32_unknown_unknown="--sysroot=\"$sysroot\" -D__OpenBSD__ -D__WASM32_UNKNOWN_UNKNOWN__ -matomics -mbulk-memory"
+          export RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--max-memory=1073741824 -C link-arg=--import-memory -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base -C link-arg=--export=__heap_base"
+          cargo +nightly-2026-12-12 build -Z build-std=std,panic_abort \
+            --target wasm32-unknown-unknown --example buildall
+          node -e 'const fs = require("node:fs"); const assert = require("node:assert/strict"); const wasm = new WebAssembly.Module(fs.readFileSync(process.argv[1])); const memory = new WebAssembly.Memory({initial: 256, maximum: 16384, shared: true}); assert.equal(new WebAssembly.Instance(wasm, {env: {memory}}).exports.main(), 0);' \
+            target/wasm32-unknown-unknown/debug/examples/buildall.wasm

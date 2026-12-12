@@ -1,11 +1,45 @@
 use std::env;
 use std::path::Path;
 
+fn wasm_atomics_enabled() -> bool {
+    let mut enabled = env::var("CARGO_CFG_TARGET_FEATURE")
+        .unwrap_or_default()
+        .split(',')
+        .any(|feature| feature == "atomics");
+    // Stable Rust may omit unstable atomics from CARGO_CFG_TARGET_FEATURE.
+    let flags = env::var("CARGO_ENCODED_RUSTFLAGS").unwrap_or_default();
+    let mut flags = flags.split('\x1f');
+    while let Some(flag) = flags.next() {
+        let option = if flag == "-C" {
+            flags.next()
+        } else {
+            flag.strip_prefix("-C")
+        };
+        if let Some(features) = option.and_then(|option| option.strip_prefix("target-feature=")) {
+            for feature in features.split(',') {
+                match feature {
+                    "+atomics" => enabled = true,
+                    "-atomics" => enabled = false,
+                    _ => {}
+                }
+            }
+        }
+    }
+    enabled
+}
+
 fn main() {
     let ymfm_src = Path::new("components/ymfm/src");
     let target = env::var("TARGET").expect("TARGET is not set by Cargo");
-    let wasm_sysroot =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("components/wasm32-unknown-unknown-libcxx");
+    let wasm_atomics = target == "wasm32-unknown-unknown" && wasm_atomics_enabled();
+    let sysroot_name = if wasm_atomics {
+        "wasm32-unknown-unknown-libcxx-atomics"
+    } else {
+        "wasm32-unknown-unknown-libcxx"
+    };
+    let wasm_sysroot = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("components")
+        .join(sysroot_name);
 
     // .cpp files needed by the chip families exposed through the shim
     let ymfm_sources = [
@@ -44,6 +78,9 @@ fn main() {
                 .flag(&sysroot_flag)
                 .define("__OpenBSD__", None)
                 .define("__WASM32_UNKNOWN_UNKNOWN__", None);
+            if wasm_atomics {
+                build.flag("-matomics").flag("-mbulk-memory");
+            }
         }
     }
     bridge.compile("ymfm-sys");
@@ -53,9 +90,12 @@ fn main() {
     ymfm.compile("ymfm-vendor");
 
     if target == "wasm32-unknown-unknown" {
-        cc::Build::new()
-            .file("src/wasm_runtime.c")
-            .compile("ymfm-wasm-runtime");
+        let mut runtime = cc::Build::new();
+        runtime.file("src/wasm_runtime.c");
+        if wasm_atomics {
+            runtime.flag("-matomics").flag("-mbulk-memory");
+        }
+        runtime.compile("ymfm-wasm-runtime");
         println!(
             "cargo:rustc-link-search=native={}",
             wasm_sysroot.join("lib").display()

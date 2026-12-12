@@ -4,6 +4,11 @@
 
 - [ ] Support the `wasm32-wasip2` (Component Model) target.
 
+## [0.6.0]
+
+- Bundle an experimental atomics-enabled Wasm sysroot and select it automatically when atomics are enabled.
+- Publish standard and atomics sysroot archives as release assets.
+
 ## [0.5.0]
 
 - Update ymfm to `7c14828`, including YM2413 envelope accuracy fixes and a Clang warning fix.

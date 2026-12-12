@@ -1,0 +1,113 @@
+name: Build wasm32-unknown-unknown sysroots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build sysroot (${{ matrix.variant }})
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: standard
+            name: wasm32-unknown-unknown-libcxx
+            flags: ""
+          - variant: atomics
+            name: wasm32-unknown-unknown-libcxx-atomics
+            flags: "-matomics -mbulk-memory"
+    env:
+      SYSROOT_NAME: ${{ matrix.name }}
+      WASM_FLAGS: ${{ matrix.flags }}
+
+    steps:
+      - name: Check out ymfm-sys
+        uses: actions/checkout@v5
+
+      - name: Check out sysroot sources
+        uses: actions/checkout@v5
+        with:
+          repository: maximmaxim345/wasm32-unknown-unknown-libcxx
+          ref: a35a38c853a7de7b8838845bdadf69d1483c7e94
+          path: sysroot-source
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-21 llvm-21 lld-21 cmake ninja-build python3
+
+      - name: Configure
+        run: |
+          cmake -G Ninja -S sysroot-source -B "$RUNNER_TEMP/sysroot-build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sysroot-install" \
+            -DLLVM_TOOLCHAIN_PREFIX=/usr/lib/llvm-21/bin/ \
+            -DPython3_EXECUTABLE="$(command -v python3)" \
+            -DCMAKE_C_FLAGS="$WASM_FLAGS" \
+            -DCMAKE_CXX_FLAGS="$WASM_FLAGS" \
+            -DCMAKE_ASM_FLAGS="$WASM_FLAGS" \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Verify compiler flags
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          if [ "$VARIANT" = atomics ]; then
+            jq -e 'length > 0 and all(.[]; (.command | contains("-matomics")) and (.command | contains("-mbulk-memory")))' \
+              "$RUNNER_TEMP/sysroot-build/compile_commands.json" > /dev/null
+          else
+            jq -e 'length > 0 and all(.[]; (.command | contains("-matomics") | not) and (.command | contains("-mbulk-memory") | not))' \
+              "$RUNNER_TEMP/sysroot-build/compile_commands.json" > /dev/null
+          fi
+
+      - name: Build and install
+        run: |
+          cmake --build "$RUNNER_TEMP/sysroot-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/sysroot-build"
+
+      - name: Package curated sysroot
+        run: |
+          set -euo pipefail
+          (
+            cd components/wasm32-unknown-unknown-libcxx
+            find include lib licenses -type f | LC_ALL=C sort
+          ) > "$RUNNER_TEMP/sysroot-files.txt"
+          mkdir -p "$RUNNER_TEMP/output/$SYSROOT_NAME"
+          tar -C "$RUNNER_TEMP/sysroot-install" -cf - -T "$RUNNER_TEMP/sysroot-files.txt" |
+            tar -C "$RUNNER_TEMP/output/$SYSROOT_NAME" -xf -
+          {
+            echo "Source: https://github.com/maximmaxim345/wasm32-unknown-unknown-libcxx"
+            echo "Source revision: $(git -C sysroot-source rev-parse HEAD)"
+            echo "Compiler: $(clang-21 --version | head -1)"
+            echo "C/C++/assembly flags: $WASM_FLAGS"
+            echo "libc++ and libc++abi thread support: disabled"
+          } > "$RUNNER_TEMP/output/$SYSROOT_NAME/BUILD-INFO.txt"
+
+      - name: Check shared-memory linking
+        if: matrix.variant == 'atomics'
+        run: |
+          cd "$RUNNER_TEMP/output/$SYSROOT_NAME/lib"
+          /usr/lib/llvm-21/bin/wasm-ld --no-entry --allow-undefined \
+            --shared-memory --import-memory --max-memory=1073741824 \
+            --whole-archive libstdc++.a libc++abi.a libc.a libunwind.a \
+            libcppexception.a generic/libclang_rt.builtins-wasm32.a \
+            --no-whole-archive -o "$RUNNER_TEMP/sysroot-link-check.wasm"
+
+      - name: Archive sysroot
+        run: |
+          set -euo pipefail
+          tar -C "$RUNNER_TEMP/output" -czf "$RUNNER_TEMP/$SYSROOT_NAME.tar.gz" "$SYSROOT_NAME"
+          (cd "$RUNNER_TEMP" && sha256sum "$SYSROOT_NAME.tar.gz" > "$SYSROOT_NAME.sha256")
+
+      - name: Upload sysroot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/${{ matrix.name }}.tar.gz
+            ${{ runner.temp }}/${{ matrix.name }}.sha256
+          if-no-files-found: error

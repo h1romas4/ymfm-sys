@@ -139,7 +139,7 @@ the [release](https://github.com/h1romas4/ymfm-sys/releases) matching the
 `ymfm-sys` version. On Linux or macOS:
 
 ```sh
-version=v0.3.0 # Replace with the tag matching your ymfm-sys version.
+version=v0.6.0 # Replace with the tag matching your ymfm-sys version.
 base="https://github.com/h1romas4/ymfm-sys/releases/download/$version"
 name=wasm32-unknown-unknown-libcxx
 curl -fLO "$base/$name.tar.gz"
@@ -155,7 +155,7 @@ cargo build --target wasm32-unknown-unknown
 On Windows (PowerShell), using LLVM's Clang:
 
 ```powershell
-$version = "v0.3.0" # Replace with the tag matching your ymfm-sys version.
+$version = "v0.6.0" # Replace with the tag matching your ymfm-sys version.
 $base = "https://github.com/h1romas4/ymfm-sys/releases/download/$version"
 $name = "wasm32-unknown-unknown-libcxx"
 Invoke-WebRequest "$base/$name.zip" -OutFile "$name.zip"
@@ -173,6 +173,16 @@ cargo build --target wasm32-unknown-unknown
 
 Install the `wasm32-unknown-unknown` Rust target and ensure `clang++` is on
 `PATH` before building.
+
+Releases include an experimental `wasm32-unknown-unknown-libcxx-atomics`
+sysroot and checksummed archives. The build script selects it when Cargo reports
+`atomics` or Rust flags explicitly enable `+atomics`, compiling this crate's
+C/C++ with `-matomics -mbulk-memory`. Stable Rust may not report atomics enabled
+by `target-cpu`.
+
+Shared-memory builds require nightly Rust, a rebuilt standard library, and
+compatible sysroots and flags for other C/C++ dependencies. AudioWorklet remains
+untested; see the [sysroot README](https://github.com/h1romas4/ymfm-sys/blob/main/components/wasm32-unknown-unknown-libcxx-atomics/README.md).
 
 The crate supplies global `malloc`, `aligned_alloc`, and `free` symbols for
 this target; they must not be provided again by the application, and the Rust
