@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Update ymfm to `24193e2`, including FM, ADPCM-B, and YMF278B accuracy fixes.
+- Update ymfm to `9e5e642`, including FM, ADPCM-B, YMF278B, OPM, OPL, and OPLL accuracy fixes.
 - Saved states from earlier ymfm versions may not be compatible: Y8950's layout and OPN SSG-EG state semantics changed.
 - Add opt-in host scheduling for delayed OPM mode-register writes.
 - Expose YM2608 and Y8950 ADPCM-B ROM/RAM selection to external memory handlers.
