@@ -26,6 +26,7 @@ The public API is under the [`ffi`] module:
 | [`chip_type(&self)`](ffi::Chip::chip_type) | Identify the chip type. | `Ym2610B` is reported as `Ym2610`, matching ymfm's register routing. |
 | [`channels(&self)`](ffi::Chip::channels) | Return the number of output channels per native sample. | Use this to size interleaved output buffers. |
 | [`sample_rate(&self)`](ffi::Chip::sample_rate) | Return the chip's native output sample rate. | Depends on the input clock and, where supported, fidelity setting. |
+| [`adpcm_b_memory(&self)`](ffi::Chip::adpcm_b_memory) | Return the ADPCM-B ROM/RAM selection. | YM2608 and Y8950 only; returns `Unsupported` on other chips. |
 | [`write(&mut self, offset: u32, data: u8)`](ffi::Chip::write) and [`read(&self, offset: u32)`](ffi::Chip::read) | Access the chip's register and status ports directly. | Port layout is chip-specific and follows ymfm. |
 | [`apply_delayed_mode_write(&mut self, data: u8)`](ffi::Chip::apply_delayed_mode_write) | Apply a host-scheduled OPM mode write. | Returns `false` for chips other than YM2151 and YM2164. |
 | [`generate(&mut self, buffer: &mut [i32])`](ffi::Chip::generate) | Generate interleaved signed 32-bit samples at the chip's native rate. | Generates one sample at a time and advances timers and the internal clock for each sample. |
@@ -103,6 +104,32 @@ separate user-controlled clocking step.
 The `ymfm_*` callbacks correspond directly to ymfm interface operations. The
 other callbacks provide host-side data access and time progression used by the
 shim when implementing those operations.
+
+### ADPCM-B memory selection
+
+YM2608 and Y8950 report ADPCM-B ROM/RAM selection to the optional
+[`InterfaceCallbacks::with_adpcm_b_read`] and
+[`InterfaceCallbacks::with_adpcm_b_write`] handlers. Each takes precedence
+over the corresponding `ymfm_external_*` handler for these chips; other
+accesses and omitted handlers continue to use the existing callbacks. The
+selection reflects the register bit and does not enforce ROM write protection.
+
+```rust
+use ymfm_sys::{ffi, InterfaceCallbacks, InterfaceHandler};
+
+let callbacks = InterfaceCallbacks::new(InterfaceHandler::default())
+    .with_adpcm_b_read(|memory, _address| {
+        if memory == ffi::AdpcmBMemory::Rom { 0x55 } else { 0xaa }
+    })
+    .with_adpcm_b_write(|memory, address, data| {
+        // Route the write to the host's selected memory.
+        println!("{memory:?} {address:#x}: {data:#x}");
+    });
+let chip = ffi::create_chip_with_callbacks(
+    ffi::ChipType::Ym2608, 8_000_000, Box::new(callbacks),
+);
+assert!(chip.adpcm_b_memory() == ffi::AdpcmBMemory::Ram);
+```
 
 ### Delayed OPM mode writes
 

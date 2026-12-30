@@ -6,6 +6,8 @@ pub type ReadDataHandler = Box<dyn Fn(ffi::AccessClass, u32, u32) -> Vec<u8>>;
 pub type WriteDataHandler = Box<dyn FnMut(ffi::AccessClass, u32, &[u8])>;
 pub type ExternalWriteHandler = Box<dyn FnMut(ffi::AccessClass, u32, u8)>;
 type DelayedModeWriteHandler = Box<dyn FnMut(u8, u32)>;
+type AdpcmBReadHandler = Box<dyn FnMut(ffi::AdpcmBMemory, u32) -> u8>;
+type AdpcmBWriteHandler = Box<dyn FnMut(ffi::AdpcmBMemory, u32, u8)>;
 
 /// User-provided ymfm interface handlers. Each callback is optional; omitted
 /// callbacks use the corresponding no-op/default behavior.
@@ -26,6 +28,8 @@ pub struct InterfaceHandler {
 pub struct InterfaceCallbacks {
     handler: RefCell<InterfaceHandler>,
     delayed_mode_write: RefCell<Option<DelayedModeWriteHandler>>,
+    adpcm_b_read: RefCell<Option<AdpcmBReadHandler>>,
+    adpcm_b_write: RefCell<Option<AdpcmBWriteHandler>>,
 }
 
 impl InterfaceCallbacks {
@@ -34,6 +38,8 @@ impl InterfaceCallbacks {
         Self {
             handler: RefCell::new(handler),
             delayed_mode_write: RefCell::new(None),
+            adpcm_b_read: RefCell::new(None),
+            adpcm_b_write: RefCell::new(None),
         }
     }
 
@@ -46,6 +52,26 @@ impl InterfaceCallbacks {
     /// on reset, and preservation alongside saved chip state.
     pub fn with_delayed_mode_write(self, handler: impl FnMut(u8, u32) + 'static) -> Self {
         *self.delayed_mode_write.borrow_mut() = Some(Box::new(handler));
+        self
+    }
+
+    /// Handle YM2608/Y8950 ADPCM-B reads with the current ROM/RAM selection.
+    /// When omitted, the existing external-read handler is used.
+    pub fn with_adpcm_b_read(
+        self,
+        handler: impl FnMut(ffi::AdpcmBMemory, u32) -> u8 + 'static,
+    ) -> Self {
+        *self.adpcm_b_read.borrow_mut() = Some(Box::new(handler));
+        self
+    }
+
+    /// Handle YM2608/Y8950 ADPCM-B writes with the current ROM/RAM selection.
+    /// When omitted, the existing external-write handler is used.
+    pub fn with_adpcm_b_write(
+        self,
+        handler: impl FnMut(ffi::AdpcmBMemory, u32, u8) + 'static,
+    ) -> Self {
+        *self.adpcm_b_write.borrow_mut() = Some(Box::new(handler));
         self
     }
 }
@@ -118,7 +144,13 @@ pub(crate) fn ymfm_external_read(
     callbacks: &InterfaceCallbacks,
     access: ffi::AccessClass,
     offset: u32,
+    memory: ffi::AdpcmBMemory,
 ) -> u8 {
+    if memory != ffi::AdpcmBMemory::Unsupported
+        && let Some(handler) = callbacks.adpcm_b_read.borrow_mut().as_mut()
+    {
+        return handler(memory, offset);
+    }
     callbacks
         .handler
         .borrow_mut()
@@ -147,7 +179,14 @@ pub(crate) fn ymfm_external_write(
     access: ffi::AccessClass,
     offset: u32,
     data: u8,
+    memory: ffi::AdpcmBMemory,
 ) {
+    if memory != ffi::AdpcmBMemory::Unsupported
+        && let Some(handler) = callbacks.adpcm_b_write.borrow_mut().as_mut()
+    {
+        handler(memory, offset, data);
+        return;
+    }
     if let Some(handler) = callbacks.handler.borrow_mut().ymfm_external_write.as_mut() {
         handler(access, offset, data);
     }

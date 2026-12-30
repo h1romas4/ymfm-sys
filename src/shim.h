@@ -15,6 +15,7 @@ namespace ymfm_sys
 enum class ChipType : std::uint32_t;
 enum class AccessClass : std::uint32_t;
 enum class Fidelity : std::uint32_t;
+enum class AdpcmBMemory : std::uint32_t;
 struct InterfaceCallbacks;
 
 // type-erased handle to a single emulated chip instance; faithfully exposes
@@ -38,6 +39,9 @@ public:
 
 	// native output sample rate for the clock this chip was created with.
 	virtual std::uint32_t sample_rate() const = 0;
+
+	// current ADPCM-B memory selection, if the chip exposes it.
+	virtual AdpcmBMemory adpcm_b_memory() const = 0;
 
 	// reset the chip to its post-power-on state.
 	virtual void reset() = 0;

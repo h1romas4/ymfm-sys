@@ -126,6 +126,133 @@ fn write_port(mut chip: Pin<&mut ffi::Chip>, offset: u32, data: u8) {
     chip.as_mut().write(offset, data);
 }
 
+fn write_adpcm_reg(mut chip: Pin<&mut ffi::Chip>, port: u32, base: u8, reg: u8, data: u8) {
+    chip.as_mut().write(port, base + reg);
+    chip.as_mut().write(port + 1, data);
+}
+
+#[test]
+fn adpcm_b_memory_selection_reaches_read_and_write_callbacks() {
+    for (chip_type, port, base) in [(ffi::ChipType::Ym2608, 2, 0), (ffi::ChipType::Y8950, 0, 7)] {
+        let reads = Rc::new(RefCell::new(Vec::new()));
+        let writes = Rc::new(RefCell::new(Vec::new()));
+        let read_log = reads.clone();
+        let write_log = writes.clone();
+        let callbacks = InterfaceCallbacks::new(InterfaceHandler::default())
+            .with_adpcm_b_read(move |memory, address| {
+                let rom = memory == ffi::AdpcmBMemory::Rom;
+                read_log.borrow_mut().push((rom, address));
+                if rom { 0xa5 } else { 0x5a }
+            })
+            .with_adpcm_b_write(move |memory, address, data| {
+                write_log
+                    .borrow_mut()
+                    .push((memory == ffi::AdpcmBMemory::Rom, address, data));
+            });
+        let mut chip = ffi::create_chip_with_callbacks(chip_type, 8_000_000, Box::new(callbacks));
+
+        assert!(chip.adpcm_b_memory() == ffi::AdpcmBMemory::Ram);
+        for (bit, memory, expected) in [
+            (0, ffi::AdpcmBMemory::Ram, 0x5a),
+            (1, ffi::AdpcmBMemory::Rom, 0xa5),
+        ] {
+            write_adpcm_reg(chip.pin_mut(), port, base, 1, bit);
+            assert!(chip.adpcm_b_memory() == memory);
+            write_adpcm_reg(chip.pin_mut(), port, base, 0, 0x60);
+            write_adpcm_reg(chip.pin_mut(), port, base, 8, 0x42 + bit);
+            assert_eq!(writes.borrow().last(), Some(&(bit == 1, 0, 0x42 + bit)));
+
+            write_adpcm_reg(chip.pin_mut(), port, base, 0, 0x20);
+            chip.pin_mut().write(port, base + 8);
+            let values: Vec<_> = (0..3).map(|_| chip.pin_mut().read(port + 1)).collect();
+            assert!(values.contains(&expected));
+            assert_eq!(reads.borrow().last().map(|entry| entry.0), Some(bit == 1));
+        }
+        let saved = chip.pin_mut().save_state();
+        write_adpcm_reg(chip.pin_mut(), port, base, 1, 0);
+        chip.pin_mut().restore_state(&saved);
+        assert!(chip.adpcm_b_memory() == ffi::AdpcmBMemory::Rom);
+        chip.pin_mut().reset();
+        assert!(chip.adpcm_b_memory() == ffi::AdpcmBMemory::Ram);
+    }
+
+    let chip = ffi::create_chip(ffi::ChipType::Ym2610, 8_000_000);
+    assert!(chip.adpcm_b_memory() == ffi::AdpcmBMemory::Unsupported);
+}
+
+#[test]
+fn adpcm_b_falls_back_to_existing_external_callbacks() {
+    let (handler, state) = handler();
+    let mut chip = ffi::create_chip_with_callbacks(
+        ffi::ChipType::Y8950,
+        3_579_545,
+        Box::new(InterfaceCallbacks::new(handler)),
+    );
+    write_reg(chip.pin_mut(), 0x07, 0x60);
+    write_reg(chip.pin_mut(), 0x0f, 0x5a);
+    assert_eq!(read_byte(&state, ffi::AccessClass::AdpcmB, 0), 0x5a);
+    write_reg(chip.pin_mut(), 0x07, 0x20);
+    chip.pin_mut().write(0, 0x0f);
+    let values: Vec<_> = (0..3).map(|_| chip.pin_mut().read(1)).collect();
+    assert!(values.contains(&0x5a));
+}
+
+#[test]
+fn adpcm_b_read_and_write_handlers_fall_back_independently() {
+    let (read_handler, state) = handler();
+    let callbacks = InterfaceCallbacks::new(read_handler).with_adpcm_b_read(|_, _| 0xa5);
+    let mut chip =
+        ffi::create_chip_with_callbacks(ffi::ChipType::Y8950, 3_579_545, Box::new(callbacks));
+    write_reg(chip.pin_mut(), 0x07, 0x60);
+    write_reg(chip.pin_mut(), 0x0f, 0x5a);
+    assert_eq!(read_byte(&state, ffi::AccessClass::AdpcmB, 0), 0x5a);
+    write_reg(chip.pin_mut(), 0x07, 0x20);
+    chip.pin_mut().write(0, 0x0f);
+    assert!((0..3).any(|_| chip.pin_mut().read(1) == 0xa5));
+
+    let (handler, state) = handler();
+    write_byte(&state, ffi::AccessClass::AdpcmB, 0, 0x5a);
+    let written = Rc::new(RefCell::new(Vec::new()));
+    let captured = written.clone();
+    let callbacks = InterfaceCallbacks::new(handler)
+        .with_adpcm_b_write(move |_, address, data| captured.borrow_mut().push((address, data)));
+    let mut chip =
+        ffi::create_chip_with_callbacks(ffi::ChipType::Y8950, 3_579_545, Box::new(callbacks));
+    write_reg(chip.pin_mut(), 0x07, 0x60);
+    write_reg(chip.pin_mut(), 0x0f, 0xa5);
+    assert_eq!(&*written.borrow(), &[(0, 0xa5)]);
+    write_reg(chip.pin_mut(), 0x07, 0x20);
+    chip.pin_mut().write(0, 0x0f);
+    assert!((0..3).any(|_| chip.pin_mut().read(1) == 0x5a));
+}
+
+#[test]
+fn ym2610_adpcm_b_keeps_using_existing_external_handler() {
+    let reads = Rc::new(RefCell::new(Vec::new()));
+    let observed = reads.clone();
+    let handler = InterfaceHandler {
+        ymfm_external_read: Some(Box::new(move |access, address| {
+            if access == ffi::AccessClass::AdpcmB {
+                observed.borrow_mut().push(address);
+            }
+            0
+        })),
+        ..InterfaceHandler::default()
+    };
+    let selected_reads = Rc::new(RefCell::new(0));
+    let selected = selected_reads.clone();
+    let callbacks = InterfaceCallbacks::new(handler).with_adpcm_b_read(move |_, _| {
+        *selected.borrow_mut() += 1;
+        0
+    });
+    let mut chip =
+        ffi::create_chip_with_callbacks(ffi::ChipType::Ym2610, 8_000_000, Box::new(callbacks));
+    write_reg(chip.pin_mut(), 0x10, 0x00);
+    write_reg(chip.pin_mut(), 0x18, 0x00);
+    assert_eq!(&*reads.borrow(), &[0]);
+    assert_eq!(*selected_reads.borrow(), 0);
+}
+
 #[test]
 fn timer_a_expiry_asserts_irq() {
     let (handler, callback_state) = handler();

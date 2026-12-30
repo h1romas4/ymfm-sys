@@ -44,6 +44,18 @@ bool set_instrument_data_if_supported(T &, rust::Slice<const std::uint8_t>, long
 	return false;
 }
 
+template<typename T>
+auto adpcm_b_memory_if_supported(T const &chip, int) -> decltype(chip.adpcm_b_rom_ram(), AdpcmBMemory())
+{
+	return chip.adpcm_b_rom_ram() ? AdpcmBMemory::Rom : AdpcmBMemory::Ram;
+}
+
+template<typename T>
+AdpcmBMemory adpcm_b_memory_if_supported(T const &, long)
+{
+	return AdpcmBMemory::Unsupported;
+}
+
 // Common callback and ymfm_interface plumbing shared by every chip
 // instantiation. Host-side data and timing policy live in the Rust handler.
 class ChipBase : public Chip, public ymfm::ymfm_interface
@@ -61,7 +73,8 @@ protected:
 	// ymfm::ymfm_interface override: serve external ROM/RAM reads.
 	std::uint8_t ymfm_external_read(ymfm::access_class type, std::uint32_t offset) override
 	{
-		return ymfm_sys::ymfm_external_read(*m_callbacks, static_cast<AccessClass>(type), offset);
+		auto memory = type == ymfm::ACCESS_ADPCM_B ? adpcm_b_memory() : AdpcmBMemory::Unsupported;
+		return ymfm_sys::ymfm_external_read(*m_callbacks, static_cast<AccessClass>(type), offset, memory);
 	}
 
 	// ymfm::ymfm_interface override: accept external writes (ADPCM-B
@@ -69,7 +82,8 @@ protected:
 	// growing the backing buffer as needed just like write_data() does.
 	void ymfm_external_write(ymfm::access_class type, std::uint32_t offset, std::uint8_t data) override
 	{
-		ymfm_sys::ymfm_external_write(*m_callbacks, static_cast<AccessClass>(type), offset, data);
+		auto memory = type == ymfm::ACCESS_ADPCM_B ? adpcm_b_memory() : AdpcmBMemory::Unsupported;
+		ymfm_sys::ymfm_external_write(*m_callbacks, static_cast<AccessClass>(type), offset, data, memory);
 	}
 
 	void ymfm_update_irq(bool asserted) override
@@ -132,6 +146,8 @@ public:
 	std::uint32_t channels() const override { return T::OUTPUTS; }
 
 	std::uint32_t sample_rate() const override { return m_chip.sample_rate(m_clock); }
+
+	AdpcmBMemory adpcm_b_memory() const override { return adpcm_b_memory_if_supported(m_chip, 0); }
 
 	void reset() override { m_chip.reset(); }
 

@@ -40,12 +40,14 @@ pub mod ffi {
             callbacks: &InterfaceCallbacks,
             access: AccessClass,
             offset: u32,
+            memory: AdpcmBMemory,
         ) -> u8;
         fn ymfm_external_write(
             callbacks: &InterfaceCallbacks,
             access: AccessClass,
             offset: u32,
             data: u8,
+            memory: AdpcmBMemory,
         );
         fn ymfm_is_busy(callbacks: &InterfaceCallbacks) -> bool;
         fn ymfm_set_busy_end(callbacks: &InterfaceCallbacks, clocks: u32);
@@ -100,6 +102,15 @@ pub mod ffi {
         Pcm,
     }
 
+    /// ADPCM-B memory selection on YM2608 and Y8950.
+    #[derive(Debug)]
+    #[repr(u32)]
+    enum AdpcmBMemory {
+        Unsupported,
+        Ram,
+        Rom,
+    }
+
     /// Sample-rate/accuracy tradeoff, via the ymfm `opn_fidelity` setting.
     /// Only meaningful for YM2203/YM2608/YM2610/YM2610B; a no-op elsewhere.
     #[repr(u32)]
@@ -135,6 +146,9 @@ pub mod ffi {
         /// Native output sample rate for the clock this chip was created
         /// with (via the ymfm `sample_rate(uint32_t input_clock)` API).
         fn sample_rate(self: &Chip) -> u32;
+
+        /// Current ADPCM-B memory selection, or `Unsupported` on other chips.
+        fn adpcm_b_memory(self: &Chip) -> AdpcmBMemory;
 
         /// Reset the chip to its post-power-on state (via the ymfm `reset()` API).
         fn reset(self: Pin<&mut Chip>);
