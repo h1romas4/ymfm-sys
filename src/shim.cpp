@@ -52,6 +52,12 @@ public:
 	explicit ChipBase(InterfaceCallbacks *callbacks) : m_callbacks(callbacks) { }
 
 protected:
+	void ymfm_sync_mode_write_delayed(std::uint8_t data, std::uint32_t clocks) override
+	{
+		if (!ymfm_sys::ymfm_sync_mode_write_delayed(*m_callbacks, data, clocks))
+			ymfm_sync_mode_write(data);
+	}
+
 	// ymfm::ymfm_interface override: serve external ROM/RAM reads.
 	std::uint8_t ymfm_external_read(ymfm::access_class type, std::uint32_t offset) override
 	{
@@ -144,6 +150,14 @@ public:
 	void write(std::uint32_t offset, std::uint8_t data) override { m_chip.write(offset, data); }
 
 	std::uint8_t read(std::uint32_t offset) override { return m_chip.read(offset); }
+
+	bool apply_delayed_mode_write(std::uint8_t data) override
+	{
+		if (m_reported_type != ChipType::Ym2151 && m_reported_type != ChipType::Ym2164)
+			return false;
+		m_engine->engine_mode_write(data);
+		return true;
+	}
 
 	// generate `numsamples` of interleaved output into the given buffer,
 	// advancing the internal clock counter by the appropriate number of raw chip clocks.

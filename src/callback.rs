@@ -5,6 +5,7 @@ use crate::ffi;
 pub type ReadDataHandler = Box<dyn Fn(ffi::AccessClass, u32, u32) -> Vec<u8>>;
 pub type WriteDataHandler = Box<dyn FnMut(ffi::AccessClass, u32, &[u8])>;
 pub type ExternalWriteHandler = Box<dyn FnMut(ffi::AccessClass, u32, u8)>;
+type DelayedModeWriteHandler = Box<dyn FnMut(u8, u32)>;
 
 /// User-provided ymfm interface handlers. Each callback is optional; omitted
 /// callbacks use the corresponding no-op/default behavior.
@@ -24,6 +25,7 @@ pub struct InterfaceHandler {
 /// Opaque callback adapter owned by the native chip instance.
 pub struct InterfaceCallbacks {
     handler: RefCell<InterfaceHandler>,
+    delayed_mode_write: RefCell<Option<DelayedModeWriteHandler>>,
 }
 
 impl InterfaceCallbacks {
@@ -31,13 +33,40 @@ impl InterfaceCallbacks {
     pub fn new(handler: InterfaceHandler) -> Self {
         Self {
             handler: RefCell::new(handler),
+            delayed_mode_write: RefCell::new(None),
         }
+    }
+
+    /// Register a host scheduler for OPM mode writes.
+    ///
+    /// The callback receives the register value and delay in master clocks.
+    /// It must schedule the value for later application with
+    /// [`ffi::Chip::apply_delayed_mode_write`], after the callback has returned.
+    /// The host owns the pending writes, including their ordering, cancellation
+    /// on reset, and preservation alongside saved chip state.
+    pub fn with_delayed_mode_write(self, handler: impl FnMut(u8, u32) + 'static) -> Self {
+        *self.delayed_mode_write.borrow_mut() = Some(Box::new(handler));
+        self
     }
 }
 
 /// Create an adapter whose callbacks all use their default behavior.
 pub(crate) fn default_callbacks() -> Box<InterfaceCallbacks> {
     Box::new(InterfaceCallbacks::new(InterfaceHandler::default()))
+}
+
+/// Schedule an OPM mode write if the host registered a scheduler.
+pub(crate) fn ymfm_sync_mode_write_delayed(
+    callbacks: &InterfaceCallbacks,
+    data: u8,
+    clocks: u32,
+) -> bool {
+    if let Some(handler) = callbacks.delayed_mode_write.borrow_mut().as_mut() {
+        handler(data, clocks);
+        true
+    } else {
+        false
+    }
 }
 
 /// Forward ymfm's IRQ state change to the host callback, if configured.

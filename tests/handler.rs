@@ -205,6 +205,79 @@ fn busy_callback_is_owned_by_rust() {
 }
 
 #[test]
+fn opm_delayed_mode_writes_are_host_scheduled() {
+    for chip_type in [ffi::ChipType::Ym2151, ffi::ChipType::Ym2164] {
+        let (handler, state) = handler();
+        let pending = Rc::new(RefCell::new(Vec::new()));
+        let scheduled = pending.clone();
+        let callbacks =
+            InterfaceCallbacks::new(handler).with_delayed_mode_write(move |data, clocks| {
+                scheduled.borrow_mut().push((data, clocks));
+            });
+        let mut chip = ffi::create_chip_with_callbacks(chip_type, 3_579_545, Box::new(callbacks));
+
+        write_reg(chip.pin_mut(), 0x10, 0xff);
+        write_reg(chip.pin_mut(), 0x11, 0x03);
+        write_reg(chip.pin_mut(), 0x14, 0x05);
+        assert_eq!(&*pending.borrow(), &[(0x05, 8)]);
+        assert_eq!(state.timers.borrow()[0], -1);
+
+        let saved = chip.pin_mut().save_state();
+        let saved_pending = pending.borrow().clone();
+        let saved_clock = *state.current_clock.borrow();
+        let saved_timers = *state.timers.borrow();
+        *state.current_clock.borrow_mut() += 7;
+        assert_eq!(state.timers.borrow()[0], -1);
+        *state.current_clock.borrow_mut() += 1;
+        let (data, _) = pending.borrow_mut().remove(0);
+        assert!(chip.pin_mut().apply_delayed_mode_write(data));
+        assert!(state.timers.borrow()[0] >= 0);
+
+        let mut samples = vec![0; chip.channels() as usize];
+        assert!((0..100).any(|_| {
+            chip.pin_mut().generate(&mut samples);
+            *state.irq.borrow()
+        }));
+
+        write_reg(chip.pin_mut(), 0x14, 0x15);
+        assert_eq!(&*pending.borrow(), &[(0x15, 8)]);
+        assert!(*state.irq.borrow());
+        *state.current_clock.borrow_mut() += 7;
+        assert!(*state.irq.borrow());
+        *state.current_clock.borrow_mut() += 1;
+        let (data, _) = pending.borrow_mut().remove(0);
+        assert!(chip.pin_mut().apply_delayed_mode_write(data));
+        assert!(!*state.irq.borrow());
+
+        chip.pin_mut().restore_state(&saved);
+        *pending.borrow_mut() = saved_pending;
+        *state.current_clock.borrow_mut() = saved_clock;
+        *state.timers.borrow_mut() = saved_timers;
+        assert_eq!(&*pending.borrow(), &[(0x05, 8)]);
+        let (data, _) = pending.borrow_mut().remove(0);
+        assert!(chip.pin_mut().apply_delayed_mode_write(data));
+        assert!(state.timers.borrow()[0] >= 0);
+    }
+}
+
+#[test]
+fn mode_writes_are_immediate_without_scheduler() {
+    let (handler, state) = handler();
+    let mut chip = ffi::create_chip_with_callbacks(
+        ffi::ChipType::Ym2151,
+        3_579_545,
+        Box::new(InterfaceCallbacks::new(handler)),
+    );
+    write_reg(chip.pin_mut(), 0x10, 0xff);
+    write_reg(chip.pin_mut(), 0x11, 0x03);
+    write_reg(chip.pin_mut(), 0x14, 0x05);
+    assert!(state.timers.borrow()[0] >= 0);
+
+    let mut non_opm = ffi::create_chip(ffi::ChipType::Ym2149, 2_000_000);
+    assert!(!non_opm.pin_mut().apply_delayed_mode_write(0x05));
+}
+
+#[test]
 fn ymf278b_extended_and_pcm_ports_follow_upstream_mapping() {
     let (handler, _callback_state) = handler();
     let mut chip = ffi::create_chip_with_callbacks(

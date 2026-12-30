@@ -14,7 +14,8 @@ mod wasm;
 pub use callback::{InterfaceCallbacks, InterfaceHandler};
 pub(crate) use callback::{
     advance_clock, default_callbacks, read_data, write_data, ymfm_external_read,
-    ymfm_external_write, ymfm_is_busy, ymfm_set_busy_end, ymfm_set_timer, ymfm_update_irq,
+    ymfm_external_write, ymfm_is_busy, ymfm_set_busy_end, ymfm_set_timer,
+    ymfm_sync_mode_write_delayed, ymfm_update_irq,
 };
 
 /// Convenience alias for the common case of holding a chip instance.
@@ -50,6 +51,11 @@ pub mod ffi {
         fn ymfm_set_busy_end(callbacks: &InterfaceCallbacks, clocks: u32);
         fn ymfm_set_timer(callbacks: &InterfaceCallbacks, tnum: u32, duration_in_clocks: i32);
         fn ymfm_update_irq(callbacks: &InterfaceCallbacks, asserted: bool);
+        fn ymfm_sync_mode_write_delayed(
+            callbacks: &InterfaceCallbacks,
+            data: u8,
+            clocks: u32,
+        ) -> bool;
     }
 
     /// Supported Yamaha FM/SSG chip families.
@@ -151,6 +157,14 @@ pub mod ffi {
         /// address/data. YM2149 uses 2 for write data. Unsupported offsets
         /// follow the selected chip's upstream behavior.
         fn write(self: Pin<&mut Chip>, offset: u32, data: u8);
+
+        /// Apply a mode write previously scheduled through
+        /// [`InterfaceCallbacks::with_delayed_mode_write`].
+        ///
+        /// The host calls this after the scheduler callback returns and the
+        /// requested number of master clocks has elapsed. Returns `false` for
+        /// chips other than YM2151 and YM2164.
+        fn apply_delayed_mode_write(self: Pin<&mut Chip>, data: u8) -> bool;
 
         /// Read from a chip port at `offset`, via the upstream `read(offset)`
         /// API. The common mapping is 0 for status and 1 for data; extended

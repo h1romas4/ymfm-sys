@@ -4,6 +4,7 @@
 
 - Update ymfm to `24193e2`, including FM, ADPCM-B, and YMF278B accuracy fixes.
 - Saved states from earlier ymfm versions may not be compatible with this update.
+- Add opt-in host scheduling for delayed OPM mode-register writes.
 - [ ] Support the `wasm32-wasip2` (Component Model) target.
 
 ## [0.6.0]

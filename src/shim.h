@@ -56,6 +56,9 @@ public:
 	virtual void write(std::uint32_t offset, std::uint8_t data) = 0;
 	virtual std::uint8_t read(std::uint32_t offset) = 0;
 
+	// apply a mode write previously scheduled by the host; false for non-OPM chips.
+	virtual bool apply_delayed_mode_write(std::uint8_t data) = 0;
+
 	// generate buffer.size()/channels() samples at the chip's native sample
 	// rate, overwriting buffer (channel-interleaved); this also advances the
 	// internal clock counter used to track busy/timer/IRQ state below.

@@ -27,6 +27,7 @@ The public API is under the [`ffi`] module:
 | [`channels(&self)`](ffi::Chip::channels) | Return the number of output channels per native sample. | Use this to size interleaved output buffers. |
 | [`sample_rate(&self)`](ffi::Chip::sample_rate) | Return the chip's native output sample rate. | Depends on the input clock and, where supported, fidelity setting. |
 | [`write(&mut self, offset: u32, data: u8)`](ffi::Chip::write) and [`read(&self, offset: u32)`](ffi::Chip::read) | Access the chip's register and status ports directly. | Port layout is chip-specific and follows ymfm. |
+| [`apply_delayed_mode_write(&mut self, data: u8)`](ffi::Chip::apply_delayed_mode_write) | Apply a host-scheduled OPM mode write. | Returns `false` for chips other than YM2151 and YM2164. |
 | [`generate(&mut self, buffer: &mut [i32])`](ffi::Chip::generate) | Generate interleaved signed 32-bit samples at the chip's native rate. | Generates one sample at a time and advances timers and the internal clock for each sample. |
 | [`reset(&mut self)`](ffi::Chip::reset) | Reset the emulated chip state. | Restores the chip to its post-power-on state. |
 | [`save_state(&mut self)`](ffi::Chip::save_state) and [`restore_state(&mut self, data: &[u8])`](ffi::Chip::restore_state) | Serialize and restore the emulated state. | Use with the same chip type and input clock. |
@@ -102,6 +103,41 @@ separate user-controlled clocking step.
 The `ymfm_*` callbacks correspond directly to ymfm interface operations. The
 other callbacks provide host-side data access and time progression used by the
 shim when implementing those operations.
+
+### Delayed OPM mode writes
+
+For YM2151 and YM2164, [`InterfaceCallbacks::with_delayed_mode_write`]
+provides the value and delay in master clocks (currently 8). The host schedules
+and applies writes in event order; without a scheduler, writes are immediate.
+
+```rust
+use std::{cell::{Cell, RefCell}, rc::Rc};
+use ymfm_sys::{ffi, InterfaceCallbacks, InterfaceHandler};
+
+let clock = Rc::new(Cell::new(0_u64));
+let pending = Rc::new(RefCell::new(Vec::new()));
+let callbacks = InterfaceCallbacks::new(InterfaceHandler::default())
+    .with_delayed_mode_write({
+        let clock = Rc::clone(&clock);
+        let pending = Rc::clone(&pending);
+        move |value, delay| pending.borrow_mut().push((clock.get() + u64::from(delay), value))
+    });
+let mut chip = ffi::create_chip_with_callbacks(
+    ffi::ChipType::Ym2151, 3_579_545, Box::new(callbacks),
+);
+chip.pin_mut().write(0, 0x14);
+chip.pin_mut().write(1, 0x10);
+
+// Simulate the host clock reaching the scheduled deadline.
+let (deadline, value) = pending.borrow_mut().remove(0);
+clock.set(deadline);
+assert!(chip.pin_mut().apply_delayed_mode_write(value));
+```
+
+Apply writes after the callback returns. The host must discard pending writes on
+reset and save or restore them with its clock and timers. `generate()` advances
+in whole samples and cannot apply a write mid-sample; the example simulates host
+time without generating audio.
 
 ## Building
 
