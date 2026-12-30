@@ -71,6 +71,9 @@ chip.pin_mut().generate(&mut samples);
 `channels()`; the buffer is channel-interleaved. The returned sample rate is
 available from `sample_rate()`.
 
+Saved states are not versioned by ymfm and may not be compatible across
+different ymfm versions, even for the same chip type and clock.
+
 ## Callbacks
 
 Clients that need host-side behavior can use
@@ -250,7 +253,7 @@ cargo build --target wasm32-wasip1
 ## Upstream
 
 The bundled ymfm source is pinned to commit
-[`7c14828549bcfc0fde5347aa32518eb25386d68b`](https://github.com/aaronsgiles/ymfm/commit/7c14828549bcfc0fde5347aa32518eb25386d68b).
+[`24193e27c9991717f5bac39ee93c38371d56491e`](https://github.com/aaronsgiles/ymfm/commit/24193e27c9991717f5bac39ee93c38371d56491e).
 
 ## License
 
