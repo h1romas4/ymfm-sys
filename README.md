@@ -316,7 +316,7 @@ cargo build --target wasm32-wasip1
 ## Upstream
 
 The bundled ymfm source is pinned to commit
-[`9e5e642e297a912f3a4f76253339e0ef1145b62a`](https://github.com/aaronsgiles/ymfm/commit/9e5e642e297a912f3a4f76253339e0ef1145b62a).
+[`b174cf432dbcb1e14904e75703b49043a5b84b4e`](https://github.com/aaronsgiles/ymfm/commit/b174cf432dbcb1e14904e75703b49043a5b84b4e).
 
 ## License
 
