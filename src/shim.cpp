@@ -235,6 +235,7 @@ std::unique_ptr<Chip> create_chip_with_callbacks(ChipType type, std::uint32_t cl
 		case ChipType::Ym2164:  return std::make_unique<ChipImpl<ymfm::ym2164>>(clock, ChipType::Ym2164, std::move(callbacks));
 		case ChipType::Ym2203:  return std::make_unique<ChipImpl<ymfm::ym2203>>(clock, ChipType::Ym2203, std::move(callbacks));
 		case ChipType::Ym2413:  return std::make_unique<ChipImpl<ymfm::ym2413>>(clock, ChipType::Ym2413, std::move(callbacks));
+		case ChipType::Ym2420:  return std::make_unique<ChipImpl<ymfm::ym2420>>(clock, ChipType::Ym2420, std::move(callbacks));
 		case ChipType::Ym2423:  return std::make_unique<ChipImpl<ymfm::ym2423>>(clock, ChipType::Ym2423, std::move(callbacks));
 		case ChipType::Ym2608:  return std::make_unique<ChipImpl<ymfm::ym2608>>(clock, ChipType::Ym2608, std::move(callbacks));
 		case ChipType::Ym2610:  return std::make_unique<ChipImpl<ymfm::ym2610>>(clock, ChipType::Ym2610, std::move(callbacks));

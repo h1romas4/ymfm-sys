@@ -25,6 +25,7 @@ fn main() {
         ChipType::Ym2164,
         ChipType::Ym2413,
         ChipType::Ym2414,
+        ChipType::Ym2420,
         ChipType::Ym2423,
         ChipType::Ym2608,
         ChipType::Ym2610,

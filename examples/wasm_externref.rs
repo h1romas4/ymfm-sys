@@ -33,6 +33,7 @@ mod wasm {
         ffi::ChipType::Ym3806,
         ffi::ChipType::Ds1001,
         ffi::ChipType::Ym2414,
+        ffi::ChipType::Ym2420,
     ];
     const MAX_FRAMES: u32 = 65_536;
 

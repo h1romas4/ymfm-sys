@@ -91,6 +91,7 @@ pub mod ffi {
         Ym3806,
         Ds1001,
         Ym2414,
+        Ym2420,
     }
 
     /// External data classes a chip may read ROM/RAM data from.

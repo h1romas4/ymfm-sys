@@ -132,6 +132,7 @@ fn all_chip_types_support_basic_lifecycle_operations() {
         ffi::ChipType::Ym2203,
         ffi::ChipType::Ym2413,
         ffi::ChipType::Ym2414,
+        ffi::ChipType::Ym2420,
         ffi::ChipType::Ym2423,
         ffi::ChipType::Ym2608,
         ffi::ChipType::Ym2610,
@@ -221,6 +222,48 @@ fn set_instrument_data_is_supported_by_opll_chips() {
             .set_instrument_data(&instrument_data[..0x8f])
     );
 
+    let mut ym2420 = ffi::create_chip(ffi::ChipType::Ym2420, 3_579_545);
+    assert!(ym2420.pin_mut().set_instrument_data(&instrument_data));
+    assert!(
+        !ym2420
+            .pin_mut()
+            .set_instrument_data(&instrument_data[..0x8f])
+    );
+
     let mut ym2612 = ffi::create_chip(ffi::ChipType::Ym2612, 7_670_000);
     assert!(!ym2612.pin_mut().set_instrument_data(&instrument_data));
+}
+
+#[test]
+fn ym2420_uses_opll2_frequency_register_layout() {
+    let mut ym2413 = ffi::create_chip(ffi::ChipType::Ym2413, 3_579_545);
+    let mut ym2420 = ffi::create_chip(ffi::ChipType::Ym2420, 3_579_545);
+    assert!(ym2420.chip_type() == ffi::ChipType::Ym2420);
+    assert_eq!(ym2420.channels(), ym2413.channels());
+    assert_eq!(ym2420.sample_rate(), ym2413.sample_rate());
+
+    for _ in 0..2 {
+        ym2413.pin_mut().reset();
+        ym2420.pin_mut().reset();
+        for chip in [&mut ym2413, &mut ym2420] {
+            write_reg(chip.pin_mut(), 0x30, 0x10);
+        }
+        // Block 3, F-number 0x156, key on.
+        write_reg(ym2413.pin_mut(), 0x10, 0x56);
+        write_reg(ym2413.pin_mut(), 0x20, 0x17);
+        write_reg(ym2420.pin_mut(), 0x10, 0x75);
+        write_reg(ym2420.pin_mut(), 0x20, 0x16);
+
+        let channels = ym2413.channels() as usize;
+        let expected = run_left_channel(ym2413.pin_mut(), channels, 1024);
+        let actual = run_left_channel(ym2420.pin_mut(), channels, 1024);
+        assert!(expected.iter().any(|&sample| sample != 0));
+        assert_eq!(actual, expected);
+    }
+
+    let channels = ym2420.channels() as usize;
+    let saved = ym2420.pin_mut().save_state();
+    let expected = run_left_channel(ym2420.pin_mut(), channels, 128);
+    ym2420.pin_mut().restore_state(&saved);
+    assert_eq!(run_left_channel(ym2420.pin_mut(), channels, 128), expected);
 }

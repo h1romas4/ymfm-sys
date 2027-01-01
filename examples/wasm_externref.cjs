@@ -22,7 +22,7 @@ assert.notEqual(first, second);
 assert.equal(otherApi.ymfm_reset(first), -1);
 assert.equal(api.ymfm_reset(other), -1);
 assert.equal(otherApi.ymfm_destroy(other), 0);
-assert.equal(api.ymfm_create(24, 2_000_000), null);
+assert.equal(api.ymfm_create(25, 2_000_000), null);
 assert.equal(api.ymfm_create(0, 0), null);
 assert.equal(api.ymfm_reset(first), 0);
 assert.equal(api.ymfm_reset(second), 0);
@@ -81,7 +81,7 @@ const audio = new Int32Array(api.ymfm_memory().buffer, audioAddress, 200 * stere
 assert.ok(audio.some((sample) => sample !== 0));
 assert.equal(api.ymfm_destroy(second), 0);
 assert.equal(api.ymfm_destroy(third), 0);
-for (let chipType = 0; chipType < 24; chipType++) {
+for (let chipType = 0; chipType < 25; chipType++) {
     const handle = api.ymfm_create(chipType, 8_000_000);
     assert.notEqual(handle, null);
     assert.equal(api.ymfm_reset(handle), 0);

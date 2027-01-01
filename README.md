@@ -38,7 +38,8 @@ The public API is under the [`ffi`] module:
 The supported chip types are [`Ym2149`](ffi::ChipType::Ym2149),
 [`Ym2151`](ffi::ChipType::Ym2151), [`Ym2164`](ffi::ChipType::Ym2164),
 [`Ym2203`](ffi::ChipType::Ym2203), [`Ym2413`](ffi::ChipType::Ym2413),
-[`Ym2414`](ffi::ChipType::Ym2414), [`Ym2423`](ffi::ChipType::Ym2423),
+[`Ym2414`](ffi::ChipType::Ym2414), [`Ym2420`](ffi::ChipType::Ym2420),
+[`Ym2423`](ffi::ChipType::Ym2423),
 [`Ym2608`](ffi::ChipType::Ym2608), [`Ym2610`](ffi::ChipType::Ym2610),
 [`Ym2610B`](ffi::ChipType::Ym2610B), [`Ym2612`](ffi::ChipType::Ym2612),
 [`Ym3438`](ffi::ChipType::Ym3438), [`Ymf276`](ffi::ChipType::Ymf276),
@@ -316,7 +317,7 @@ cargo build --target wasm32-wasip1
 ## Upstream
 
 The bundled ymfm source is pinned to commit
-[`b174cf432dbcb1e14904e75703b49043a5b84b4e`](https://github.com/aaronsgiles/ymfm/commit/b174cf432dbcb1e14904e75703b49043a5b84b4e).
+[`52955dc5d1f6cd709569d3493bfea954a8addb05`](https://github.com/aaronsgiles/ymfm/commit/52955dc5d1f6cd709569d3493bfea954a8addb05).
 
 ## License
 

@@ -2,7 +2,8 @@
 
 ## [Unreleased]
 
-- Update ymfm to `b174cf4`, including FM, ADPCM-B, YMF278B, OPM, YM2164, OPL, and OPLL accuracy fixes.
+- Update ymfm to `52955dc`, including FM, ADPCM-B, YMF278B, OPM, YM2164, OPL, and OPLL accuracy fixes.
+- Expose the YM2420 (OPLL2) variant.
 - Saved states from earlier ymfm versions may not be compatible: Y8950 and YM2164 state layouts and OPN SSG-EG state semantics changed.
 - Add opt-in host scheduling for delayed OPM mode-register writes.
 - Expose YM2608 and Y8950 ADPCM-B ROM/RAM selection to external memory handlers.
