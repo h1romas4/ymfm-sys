@@ -206,7 +206,7 @@ the [release](https://github.com/h1romas4/ymfm-sys/releases) matching the
 `ymfm-sys` version. On Linux or macOS:
 
 ```sh
-version=v0.6.0 # Replace with the tag matching your ymfm-sys version.
+version=v0.7.0 # Replace with the tag matching your ymfm-sys version.
 base="https://github.com/h1romas4/ymfm-sys/releases/download/$version"
 name=wasm32-unknown-unknown-libcxx
 curl -fLO "$base/$name.tar.gz"
@@ -222,7 +222,7 @@ cargo build --target wasm32-unknown-unknown
 On Windows (PowerShell), using LLVM's Clang:
 
 ```powershell
-$version = "v0.6.0" # Replace with the tag matching your ymfm-sys version.
+$version = "v0.7.0" # Replace with the tag matching your ymfm-sys version.
 $base = "https://github.com/h1romas4/ymfm-sys/releases/download/$version"
 $name = "wasm32-unknown-unknown-libcxx"
 Invoke-WebRequest "$base/$name.zip" -OutFile "$name.zip"
@@ -317,7 +317,7 @@ cargo build --target wasm32-wasip1
 ## Upstream
 
 The bundled ymfm source is pinned to commit
-[`52955dc5d1f6cd709569d3493bfea954a8addb05`](https://github.com/aaronsgiles/ymfm/commit/52955dc5d1f6cd709569d3493bfea954a8addb05).
+[`de0929ffd7f12cd46a810305471a91128c72f8bb`](https://github.com/aaronsgiles/ymfm/commit/de0929ffd7f12cd46a810305471a91128c72f8bb).
 
 ## License
 
