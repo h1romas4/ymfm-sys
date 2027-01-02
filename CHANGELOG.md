@@ -8,7 +8,7 @@
 
 - Update ymfm to `de0929f`, including FM, ADPCM-B, YMF278B, OPM, YM2164, OPL, and OPLL accuracy fixes, plus CSM, envelope, timer, and saved-state fixes.
 - Expose the YM2420 (OPLL2) variant.
-- Saved states from earlier ymfm versions may not be compatible: Y8950 and YM2164 state layouts and OPN SSG-EG state semantics changed.
+- Saved states from earlier ymfm versions may not be compatible: Y8950, YM2164, and YM2610/YM2610B state layouts and OPN SSG-EG state semantics changed.
 - Add opt-in host scheduling for delayed OPM mode-register writes.
 - Expose YM2608 and Y8950 ADPCM-B ROM/RAM selection to external memory handlers.
 
